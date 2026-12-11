@@ -87,11 +87,6 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 .toast{font-size:12px;color:var(--muted);text-align:center;min-height:1em}
 .tip{margin:0;font-size:12px;line-height:1.6;color:var(--ink);border-top:1px dashed var(--line);padding-top:8px}
 .tip b{color:var(--chili);font-weight:900;margin-right:6px}
-.sheet{position:fixed;inset:0;z-index:5;background:rgba(20,10,6,.55);display:flex;align-items:center;justify-content:center;
-  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-.sheet-in{background:var(--surface);border-radius:10px;padding:12px;width:100%;max-width:440px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
-.sheet img{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line);-webkit-touch-callout:default;-webkit-user-select:none;user-select:none}
-.note{margin:0;font-size:12px;color:var(--muted);line-height:1.6}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 </head>
@@ -127,20 +122,9 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
       <p class="tip" id="tip"></p>
       <div class="row">
         <button class="btn again" id="again">もう1個作る</button>
-        <button class="btn x" id="share">Xに投稿</button>
+        <a class="btn x" id="share" href="https://x.com/intent/post" target="_blank" rel="noopener">Xに投稿</a>
       </div>
     </section>
-  </div>
-</div>
-
-<div class="sheet" id="sheet" hidden>
-  <div class="sheet-in" role="dialog" aria-label="投稿する画像">
-    <img id="card" alt="結果の画像">
-    <p class="note" id="note">画像を長押し（PCは右クリック）で保存して、Xの投稿に添付してください。</p>
-    <div class="row">
-      <a class="btn x" id="toX" href="#" target="_blank" rel="noopener">画像をコピーしてXを開く</a>
-      <button class="btn copy" id="close">閉じる</button>
-    </div>
   </div>
 </div>
 <script>
@@ -156,7 +140,7 @@ function showBest(){const b=store.get('shima-best-'+N);$('best').innerHTML='自�
 function setMode(n){N=n;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.n===n)));
   $('rule').textContent='オレンジの縞を'+n+'本、白とかわりばんこに同じ幅で作ってください。'+(MODES[n].wob?'回る速さがゆらぎます。':'');reset();showBest()}
 document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{if(phase==='ready'||phase==='done')setMode(+c.dataset.n)}));
-function reset(){phase='ready';d=0;rot=0;holding=false;bounds=[];result=null;twist=0;twisting=false;torn=false;needRelease=false;$('slip').hidden=true;$('sheet').hidden=true;$('rule').hidden=false;
+function reset(){phase='ready';d=0;rot=0;holding=false;bounds=[];result=null;twist=0;twisting=false;torn=false;needRelease=false;$('slip').hidden=true;$('rule').hidden=false;
   $('hint').innerHTML='押したら回り出す。<em>押してる間だけオレンジ</em>';$('hint').hidden=false;
   document.querySelectorAll('.chip').forEach(c=>c.disabled=false)}
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
@@ -190,7 +174,7 @@ function toTwist(){
   const ws=s.map(x=>x.w);result={s,oc,sc,max:Math.max(...ws),min:Math.min(...ws)};
   $('hint').hidden=true;
   const prev=+store.get('shima-best-'+N)||0;if(sc>prev)store.set('shima-best-'+N,sc);showBest();
-  renderSlip();makeCard();buzz([20,40,20]);
+  renderSlip();buzz([20,40,20]);
   document.querySelectorAll('.chip').forEach(c=>c.disabled=false);
 }
 const headline=sc=>'麻辣湯の例のあれ「'+rankOf(sc)+'」';
@@ -201,7 +185,7 @@ function renderSlip(){
   let em='';for(let i=0;i<24;i++)em+=colorAt((i+.5)*15)==='o'?'🟧':'⬜';$('emoji').textContent=em;
   const txt=headline(r.sc)+'\n'+N+'本しま｜'+r.sc+'点\n'+em+'\n'+TAG+'\n'+URL_PLAY;
   result.txt=txt;$('tip').innerHTML='<b>小ネタ</b>'+TIPS[Math.floor(Math.random()*TIPS.length)];
-  $('rule').hidden=true;$('slip').hidden=false;
+  $('share').href=xUrl();$('rule').hidden=true;$('slip').hidden=false;
 }
 $('again').addEventListener('click',()=>reset());
 const TIPS=[
@@ -308,62 +292,18 @@ const TIPS=[
 ];
 const TAG='#マーラータンの例のあれ';
 const URL_PLAY='https://kome0824.github.io/mala-reinoare/';
-let card=null,cardSeq=0,cardWait=null;
-const shareText=()=>headline(result.sc)+'\n'+N+'本しま｜'+result.sc+'点\n'+TAG+'\n'+URL_PLAY;
-function makeCard(){
-  const id=++cardSeq,r=result,bs=bounds.map(b=>({...b})),n=N;
-  const W=1200,H=675,R=180,cx=320,baseY=560;
-  const g=renderSide(R,25,620),dg=document.createElement('canvas');dg.width=off.width;dg.height=off.height;dg.getContext('2d').drawImage(off,0,0);
-  cardWait=(async()=>{
-    try{await Promise.all([document.fonts.load('60px "Dela Gothic One"','麻辣湯の例のあれ0123456789点'),
-      document.fonts.load('700 30px "Zen Maru Gothic"','マーラータン本しまオレンジ「」伝説の団子職人屋台看板一人前見習いまかない係具が迷子#・/')])}catch(e){}
-    const cv2=document.createElement('canvas');cv2.width=W;cv2.height=H;const c=cv2.getContext('2d');
-    const DISP='"Dela Gothic One","Hiragino Sans","Noto Sans JP",sans-serif',BODY='"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif';
-    c.fillStyle='#E6ECE6';c.fillRect(0,0,W,H);
-    c.save();c.translate(cx,baseY);drawPlate(c,R,1);c.restore();
-    c.imageSmoothingEnabled=true;c.drawImage(dg,cx-g.BW/2*R,baseY-(g.BH-0.03*g.K)*R,g.BW*R,g.BH*R);
-    c.save();c.translate(120,120);topView(c,66,bs,25,'#F08422');c.restore();
-    c.fillStyle='#6F6259';c.font='700 22px '+BODY;c.textAlign='center';c.fillText('上から',120,236);
-    const x=680,w=460;c.textAlign='left';
-    c.fillStyle='#2B1A14';c.font='54px '+DISP;c.fillText('麻辣湯の',x,184);
-    const kw=c.measureText('麻辣湯').width,hw=c.measureText('麻辣湯の').width;
-    c.fillStyle='#F08422';c.fillText('例のあれ',x+hw,184);
-    c.fillStyle='#6F6259';c.font='700 20px '+BODY;c.textAlign='center';c.fillText('マーラータン',x+kw/2,118);c.textAlign='left';
-    c.fillStyle='#2B1A14';c.font='150px '+DISP;c.fillText(String(r.sc),x,410);
-    const sw=c.measureText(String(r.sc)).width;c.font='44px '+DISP;c.fillText('点',x+sw+8,410);
-    c.fillStyle='#C3301C';c.font='900 40px '+BODY;c.fillText('「'+rankOf(r.sc)+'」',x-16,470);
-    c.fillStyle='#6F6259';c.font='700 26px '+BODY;c.fillText(n+'本しま ・ オレンジ '+r.oc+' / '+n+'本',x,520);
-    const by=548,bh=36;
-    for(let i=0;i<bs.length;i++){const a=bs[i].a,b=i+1<bs.length?bs[i+1].a:360;if(b<=a)continue;
-      c.fillStyle=bs[i].c==='o'?'#F08422':'#FBF6EC';c.fillRect(x+a/360*w,by,(b-a)/360*w+.5,bh)}
-    c.strokeStyle='#CFD8CF';c.lineWidth=2;c.strokeRect(x,by,w,bh);
-    c.fillStyle='#6F6259';c.font='700 24px '+BODY;c.textAlign='right';c.fillText(TAG,x+w,630);
-    const blob=await new Promise(ok=>cv2.toBlob(ok,'image/png'));
-    if(id!==cardSeq||!blob)return null;
-    if(card)URL.revokeObjectURL(card.url);
-    card={blob,file:new File([blob],'mala-tang.png',{type:'image/png'}),url:URL.createObjectURL(blob)};
-    return card;
-  })();
+const CARD_PROD='https://mala-reinoare.kome-games.workers.dev';
+const CARD_BASE=location.hostname.endsWith('.workers.dev')||location.port==='8787'?location.origin:CARD_PROD;
+function stripeCode(){
+  const segs=[];for(let i=0;i<bounds.length;i++){const a=bounds[i].a,b=i+1<bounds.length?bounds[i+1].a:360;if(b-a>0.01)segs.push({c:bounds[i].c,w:b-a})}
+  const m=[];segs.forEach(s=>{if(m.length&&m[m.length-1].c===s.c)m[m.length-1].w+=s.w;else m.push({...s})});
+  let code=m.length&&m[0].c==='w'?'w':'o',a=0,prev=0;
+  for(let i=0;i<m.length-1;i++){a+=m[i].w;let h=Math.round(a*2);if(h<=prev)h=prev+1;if(h>719)break;code+=h.toString(36).padStart(2,'0');prev=h}
+  return code;
 }
-const PHONE=matchMedia('(pointer: coarse)').matches;
-const NOTE_SAVE=PHONE?'画像を長押しして「保存」か「コピー」をしてから、「Xを開く」で投稿に添付するか貼り付けてください。'
-  :'「画像をコピーしてXを開く」を押して、Xの投稿欄に貼り付け（Ctrl+V／⌘V）てください。画像は右クリックで保存もできます。';
-$('toX').textContent=PHONE?'Xを開く':'画像をコピーしてXを開く';$('note').textContent=NOTE_SAVE;
-$('share').addEventListener('click',async()=>{
-  if(!result)return;
-  track('mala-share-tap','投稿ボタン');
-  const c=card||await cardWait;if(!c)return;
-  const text=shareText();
-  try{if(PHONE&&navigator.canShare&&navigator.canShare({files:[c.file]})){await navigator.share({files:[c.file],text});track('mala-share-done','共有メニューで共有した');return}}
-  catch(e){if(e&&e.name==='AbortError'){track('mala-share-cancel','共有メニューをキャンセル');return}}
-  $('card').src=c.url;$('toX').href='https://twitter.com/intent/tweet?text='+encodeURIComponent(text);
-  $('note').textContent=NOTE_SAVE;$('sheet').hidden=false;track('mala-share-sheet','画像の画面を出した');
-});
-$('toX').addEventListener('click',()=>{track('mala-share-openx','画像の画面からXを開く');if(PHONE||!card)return;
-  const ng=()=>{$('note').textContent='画像をコピーできませんでした。画像を右クリックで保存して、投稿に添付してください。'};
-  try{navigator.clipboard.write([new ClipboardItem({'image/png':card.blob})]).then(()=>{$('note').textContent='画像をコピーしました。Xの投稿欄に貼り付けてください。'},ng)}catch(e){ng()}});
-$('close').addEventListener('click',()=>{$('sheet').hidden=true});
-$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').hidden=true});
+function resultUrl(){return CARD_BASE?CARD_BASE+'/r?n='+N+'&s='+result.sc+'&st='+stripeCode():URL_PLAY}
+function xUrl(){return 'https://x.com/intent/post?text='+encodeURIComponent(headline(result.sc)+'\n'+N+'本しま｜'+result.sc+'点\n'+TAG)+'&url='+encodeURIComponent(resultUrl())}
+$('share').addEventListener('click',()=>{if(result)track('mala-share-tap','投稿ボタン')});
 let S=0,dpr=1;
 function resize(){dpr=Math.min(window.devicePixelRatio||1,2.5);S=Math.max(140,Math.floor(Math.min(stage.clientWidth,stage.clientHeight-30)));
   cv.style.width=cv.style.height=S+'px';cv.width=S*dpr;cv.height=S*dpr}
